@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StackIt Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar glassmorphism">
+        <div class="nav-content">
+            <div class="logo" onclick="app.navigate('home')">
+                <i data-lucide="layers"></i>
+                <span>StackIt Pro</span>
+            </div>
+            
+            <div class="search-container">
+                <i data-lucide="search" class="search-icon"></i>
+                <input type="text" id="searchInput" class="input-field" placeholder="Search questions..." onkeypress="if(event.key==='Enter') app.searchQuestions(this.value)">
+            </div>
+            
+            <div class="nav-actions">
+                <button id="askBtn" class="btn primary-btn" onclick="app.navigate('ask')" style="display: none;">
+                    <i data-lucide="plus-circle"></i> Ask
+                </button>
+                
+                <div class="notification-container" id="notificationContainer" style="display: none;">
+                    <button class="icon-btn" onclick="app.toggleNotifications()">
+                        <i data-lucide="bell"></i>
+                        <span class="badge" id="notificationBadge">0</span>
+                    </button>
+                    <div class="dropdown-menu glassmorphism" id="notificationDropdown" style="display: none;">
+                        <div class="dropdown-header">Notifications</div>
+                        <div id="notificationList" class="dropdown-list"></div>
+                    </div>
+                </div>
+
+                <div class="user-auth" id="userAuthSection">
+                    <button id="loginNavBtn" class="btn primary-btn" onclick="app.navigate('login')">Login</button>
+                    <div id="loggedInUserDisplay" style="display: none; align-items: center; gap: 15px;">
+                        <div class="avatar" id="userAvatar" title="Your Profile" onclick="app.navigate('profile', app.currentUser.id)">U</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Layout -->
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-nav">
+                <a class="sidebar-link active" onclick="app.navigate('home')" id="nav-home">
+                    <i data-lucide="home"></i> Home
+                </a>
+                <a class="sidebar-link" onclick="app.searchQuestions('')" id="nav-questions">
+                    <i data-lucide="help-circle"></i> Questions
+                </a>
+                <a class="sidebar-link" onclick="app.navigate('tags')" id="nav-tags">
+                    <i data-lucide="tag"></i> Tags
+                </a>
+                <a class="sidebar-link" onclick="if(app.currentUser) app.navigate('profile', app.currentUser.id); else app.navigate('login')" id="nav-profile">
+                    <i data-lucide="user"></i> My Profile
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main id="mainContent" class="main-content fade-in"></main>
+
+        <!-- Settings FAB & Modal -->
+        <div class="settings-fab" onclick="app.toggleSettings()">
+            <i data-lucide="settings"></i>
+        </div>
+
+        <div class="modal-overlay" id="settingsModal">
+            <div class="modal-content">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2>Settings</h2>
+                    <button class="icon-btn" onclick="app.toggleSettings()"><i data-lucide="x"></i></button>
+                </div>
+                
+                <div class="theme-toggle">
+                    <span>Dark Theme</span>
+                    <label class="switch" style="cursor:pointer;" onclick="app.toggleTheme()">
+                        <i data-lucide="moon" id="themeIcon"></i>
+                    </label>
+                </div>
+
+                <div id="authSettings" style="display:none;">
+                    <div class="form-group">
+                        <label>Change Username</label>
+                        <input type="text" id="setReqUsername" class="input-field" placeholder="New username">
+                    </div>
+                    <div class="form-group">
+                        <label>Change Password</label>
+                        <input type="password" id="setReqPassword" class="input-field" placeholder="New password">
+                    </div>
+                    <div class="form-group">
+                        <label>Confirm New Password</label>
+                        <input type="password" id="setReqConfirm" class="input-field" placeholder="Confirm password">
+                    </div>
+                    <button class="btn primary-btn" style="width: 100%; justify-content: center; margin-bottom: 20px;" onclick="app.saveSettings()">Save Changes</button>
+                    
+                    <button class="btn" style="width: 100%; justify-content: center; background: rgba(239, 68, 68, 0.2); color: var(--danger-color);" onclick="app.logout()">Logout</button>
+                </div>
+                <div id="guestSettingsPrompt" style="text-align: center; color: var(--text-secondary);">
+                    <p>Login to access profile settings.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div id="toastContainer"></div>
+
+    <!-- Templates -->
+    <template id="tpl-home">
+        <div class="filters-bar">
+            <h1>Top Questions</h1>
+            <div class="sort-tabs">
+                <button class="sort-tab active" onclick="app.filterSort('newest', this)">Newest</button>
+                <button class="sort-tab" onclick="app.filterSort('most_answered', this)">Most Answered</button>
+                <button class="sort-tab" onclick="app.filterSort('unanswered', this)">Unanswered</button>
+            </div>
+        </div>
+        <div class="question-list" id="questionList"></div>
+    </template>
+
+    <template id="tpl-ask">
+        <div class="page-header">
+            <h1>Ask a Question</h1>
+        </div>
+        <div class="form-container glassmorphism">
+            <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="qTitle" placeholder="Be specific and imagine you're asking a question to another person" class="input-field">
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <div id="qEditor" class="rich-editor"></div>
+            </div>
+            <div class="form-group">
+                <label>Tags (comma separated)</label>
+                <input type="text" id="qTags" placeholder="e.g., React, JavaScript, JWT" class="input-field">
+            </div>
+            <button class="btn primary-btn" onclick="app.submitQuestion()">Post Question</button>
+        </div>
+    </template>
+
+    <template id="tpl-question-detail">
+        <div class="question-detail glassmorphism">
+            <div class="q-header">
+                <h1 id="detailTitle"></h1>
+                <div class="meta" style="color:var(--text-secondary); display:flex; gap:15px; font-size:0.9rem;">
+                    <span>Asked by <a id="detailAuthor" class="comment-author"></a></span>
+                    <span id="detailDate"></span>
+                    <span><i data-lucide="eye" style="width:14px;"></i> <span id="detailViews"></span> views</span>
+                </div>
+            </div>
+            <div class="q-body" id="detailBody"></div>
+            <div class="q-tags" id="detailTags"></div>
+        </div>
+        
+        <div class="answers-section">
+            <h2 id="answersCount">0 Answers</h2>
+            <div id="answersList" class="answers-list"></div>
+        </div>
+
+        <div class="add-answer-section" id="addAnswerSection" style="display: none;">
+            <h3>Your Answer</h3>
+            <div id="aEditor" class="rich-editor"></div>
+            <button class="btn primary-btn mt-4" onclick="app.submitAnswer()">Post Answer</button>
+        </div>
+        <div id="loginPrompt" class="login-prompt glassmorphism mt-4">
+            <p>You must be logged in to post an answer. <a href="#" onclick="app.navigate('login'); return false;">Log in here</a>.</p>
+        </div>
+    </template>
+
+    <template id="tpl-profile">
+        <div class="profile-header glassmorphism">
+            <div class="avatar large" id="profAvatar">U</div>
+            <div class="profile-info">
+                <h1 id="profName">Username</h1>
+                <div class="rep-badge">
+                    <i data-lucide="star"></i>
+                    <span id="profRep">0</span> Reputation
+                </div>
+            </div>
+        </div>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div>
+                <h3 style="margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">Asked Questions</h3>
+                <div id="profQuestions"></div>
+            </div>
+            <div>
+                <h3 style="margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">Top Answers</h3>
+                <div id="profAnswers"></div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-login">
+        <div class="form-container glassmorphism" style="max-width: 400px; margin: 50px auto;">
+            <h2 style="margin-bottom: 20px; text-align: center;">Login to StackIt</h2>
+            <div class="form-group">
+                <label>Login As</label>
+                <select id="loginRole" class="input-field" onchange="app.toggleLoginFields()">
+                    <option value="User">User</option>
+                    <option value="Admin">Admin</option>
+                </select>
+            </div>
+            <div class="form-group" id="usernameField">
+                <label>Username</label>
+                <input type="text" id="loginUsername" class="input-field" placeholder="Enter username">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="loginPassword" class="input-field" placeholder="Enter password">
+                <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px;">
+                    <input type="checkbox" id="showLoginPwd" onchange="app.togglePassword('loginPassword')">
+                    <label for="showLoginPwd" style="font-size: 0.9rem; cursor: pointer;">Show Password</label>
+                </div>
+            </div>
+            <button class="btn primary-btn" style="width: 100%; justify-content: center; margin-top: 10px;" onclick="app.submitLogin()">Login</button>
+            <div id="registerPrompt" style="text-align: center; margin-top: 15px; font-size: 0.9rem;">
+                New user? <a onclick="app.navigate('register')">Create an account</a>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-register">
+        <div class="form-container glassmorphism" style="max-width: 400px; margin: 50px auto;">
+            <h2 style="margin-bottom: 20px; text-align: center;">Create Account</h2>
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="regUsername" class="input-field" placeholder="Choose a username">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="regEmail" class="input-field" placeholder="Enter your email">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="regPassword" class="input-field" placeholder="Choose a password">
+                <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px;">
+                    <input type="checkbox" id="showRegPwd" onchange="app.togglePassword('regPassword')">
+                    <label for="showRegPwd" style="font-size: 0.9rem; cursor: pointer;">Show Password</label>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Confirm Password</label>
+                <input type="password" id="regConfirm" class="input-field" placeholder="Confirm your password">
+            </div>
+            <button class="btn primary-btn" style="width: 100%; justify-content: center; margin-top: 10px;" onclick="app.submitRegister()">Register</button>
+            <div style="text-align: center; margin-top: 15px; font-size: 0.9rem;">
+                Already have an account? <a onclick="app.navigate('login')">Login here</a>
+            </div>
+        </div>
+    </template>
+
+    <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
